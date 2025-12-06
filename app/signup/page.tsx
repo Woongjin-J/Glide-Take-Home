@@ -83,8 +83,11 @@ export default function SignupPage() {
                   {...register("email", {
                     required: "Email is required",
                     pattern: {
-                      value: /^\S+@\S+$/i,
+                      value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.(com|net|org|edu|gov|io|co|uk|ca|au)$/i,
                       message: "Invalid email address",
+                    },
+                    onChange: (e) => {
+                      e.target.value = e.target.value.toLowerCase();
                     },
                   })}
                   type="email"
@@ -110,6 +113,9 @@ export default function SignupPage() {
                         return !commonPasswords.includes(value.toLowerCase()) || "Password is too common";
                       },
                       hasNumber: (value) => /\d/.test(value) || "Password must contain a number",
+                      hasUppercase: (value) => /[A-Z]/.test(value) || "Password must contain an uppercase letter",
+                      hasLowercase: (value) => /[a-z]/.test(value) || "Password must contain a lowercase letter",
+                      hasSpecialChar: (value) => /[!@#$%^&*(),.?":{}|<>]/.test(value) || "Password must contain a special character",
                     },
                   })}
                   type="password"
@@ -173,8 +179,8 @@ export default function SignupPage() {
                   {...register("phoneNumber", {
                     required: "Phone number is required",
                     pattern: {
-                      value: /^\d{10}$/,
-                      message: "Phone number must be 10 digits",
+                      value: /^(\+1)?[2-9]\d{2}[2-9]\d{2}\d{4}$/,
+                      message: "Phone number must be valid US format (10 digits or +1 followed by 10 digits)",
                     },
                   })}
                   type="tel"
@@ -189,7 +195,25 @@ export default function SignupPage() {
                   Date of Birth
                 </label>
                 <input
-                  {...register("dateOfBirth", { required: "Date of birth is required" })}
+                  {...register("dateOfBirth", {
+                    required: "Date of birth is required",
+                    validate: {
+                      notFuture: (value) => {
+                        const selectedDate = new Date(value);
+                        const today = new Date();
+                        return selectedDate <= today || "Date of birth cannot be in the future";
+                      },
+                      minimumAge: (value) => {
+                        const selectedDate = new Date(value);
+                        const today = new Date();
+                        const age = today.getFullYear() - selectedDate.getFullYear();
+                        const monthDiff = today.getMonth() - selectedDate.getMonth();
+                        const isBeforeBirthday = monthDiff < 0 || (monthDiff === 0 && today.getDate() < selectedDate.getDate());
+                        const actualAge = isBeforeBirthday ? age - 1 : age;
+                        return actualAge >= 18 || "You must be at least 18 years old to open an account";
+                      }
+                    }
+                  })}
                   type="date"
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
                 />
@@ -255,6 +279,17 @@ export default function SignupPage() {
                         value: /^[A-Z]{2}$/,
                         message: "Use 2-letter state code",
                       },
+                      validate: (value) => {
+                        const validStates = [
+                          'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
+                          'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+                          'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
+                          'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
+                          'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY',
+                          'DC'
+                        ];
+                        return validStates.includes(value.toUpperCase()) || "Please enter a valid US state code";
+                      }
                     })}
                     type="text"
                     placeholder="CA"

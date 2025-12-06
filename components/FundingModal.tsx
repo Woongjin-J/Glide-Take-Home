@@ -71,11 +71,11 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
                 {...register("amount", {
                   required: "Amount is required",
                   pattern: {
-                    value: /^\d+\.?\d{0,2}$/,
+                    value: /^(0|[1-9]\d*)(\.\d{1,2})?$/,
                     message: "Invalid amount format",
                   },
                   min: {
-                    value: 0.0,
+                    value: 0.01,
                     message: "Amount must be at least $0.01",
                   },
                   max: {
@@ -113,15 +113,46 @@ export function FundingModal({ accountId, onClose, onSuccess }: FundingModalProp
               {...register("accountNumber", {
                 required: `${fundingType === "card" ? "Card" : "Account"} number is required`,
                 pattern: {
-                  value: fundingType === "card" ? /^\d{16}$/ : /^\d+$/,
-                  message: fundingType === "card" ? "Card number must be 16 digits" : "Invalid account number",
+                  value: fundingType === "card" ? /^\d{13,19}$/ : /^\d+$/,
+                  message: fundingType === "card" ? "Card number must be 13-19 digits" : "Invalid account number",
                 },
-                validate: {
-                  validCard: (value) => {
-                    if (fundingType !== "card") return true;
-                    return value.startsWith("4") || value.startsWith("5") || "Invalid card number";
-                  },
-                },
+                validate: fundingType === "card" ? (value) => {
+                  const digits = value.replace(/\D/g, '');
+
+                  // Card type detection
+                  const cardPatterns = {
+                    visa: /^4[0-9]{12}(?:[0-9]{3})?$/,
+                    mastercard: /^5[1-5][0-9]{14}$/,
+                    amex: /^3[47][0-9]{13}$/,
+                    discover: /^6(?:011|5[0-9]{2})[0-9]{12}$/,
+                    dinersclub: /^3(?:0[0-5]|[68][0-9])[0-9]{11}$/,
+                    jcb: /^(?:2131|1800|35\d{3})\d{11}$/
+                  };
+
+                  let cardType = null;
+                  for (const [type, pattern] of Object.entries(cardPatterns)) {
+                    if (pattern.test(digits)) {
+                      cardType = type;
+                      break;
+                    }
+                  }
+
+                  if (!cardType) return "Unsupported card type";
+
+                  // Luhn algorithm validation
+                  let sum = 0;
+                  let isEven = false;
+                  for (let i = digits.length - 1; i >= 0; i--) {
+                    let digit = parseInt(digits[i]);
+                    if (isEven) {
+                      digit *= 2;
+                      if (digit > 9) digit -= 9;
+                    }
+                    sum += digit;
+                    isEven = !isEven;
+                  }
+                  return sum % 10 === 0 || "Invalid card number";
+                } : undefined,
               })}
               type="text"
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"
